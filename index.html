@@ -3,33 +3,37 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BARTEH - بارتيه</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif;text-align:center}
+body{margin:0;background:#101010;color:white;font-family:Arial,sans-serif;text-align:center}
 header{padding:20px;background:#181818;border-bottom:2px solid #a32632}
 h1{color:#d8ad58;letter-spacing:3px;margin:5px}
 .sub{color:#aaa;font-size:13px}
-main{max-width:650px;margin:auto;padding:15px}
-.panel{background:#1d1d1d;border:1px solid #444;border-radius:15px;padding:15px;margin:12px 0}
+main{max-width:700px;margin:auto;padding:12px}
+.panel{background:#1d1d1d;border:1px solid #444;border-radius:15px;padding:14px;margin:12px 0}
 .players{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .player{background:#292929;border-radius:10px;padding:12px}
 .active{border:2px solid #d8ad58}
+.team1{border-right:4px solid #367d55}
+.team2{border-right:4px solid #a32632}
 small{color:#bbb}
 button,select{border:0;border-radius:9px;padding:12px;margin:5px;font-size:16px}
 button{background:#a32632;color:white;font-weight:bold}
 button:disabled{opacity:.35}
 .gold{background:#b58b3b;color:#111}
-.cards{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;min-height:90px}
-.card{background:#fff;color:#111;border-radius:9px;width:54px;height:78px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:21px;font-weight:bold;box-shadow:0 2px 5px #000}
+.cards{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;min-height:90px}
+.card{background:white;color:#111;border-radius:9px;width:52px;height:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:20px;font-weight:bold;box-shadow:0 2px 5px #000;padding:4px}
 .red{color:#c21f32}
-.hand .card{cursor:pointer}
-.hand .card:disabled{opacity:.45;cursor:default}
-.tablecards{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;min-height:100px}
-.played{background:#eee;color:#111;border-radius:10px;padding:12px;min-width:65px}
-#message{color:#e3c477;min-height:25px}
-#bidArea{display:none}
+.hand button{cursor:pointer}
+.hand button:disabled{opacity:.4}
+.tablecards{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;min-height:90px}
+.played{background:#eee;color:#111;border-radius:10px;padding:10px;min-width:65px}
+#message{color:#e3c477;min-height:28px;line-height:1.6}
+#bidArea,#endArea{display:none}
+.bad{color:#ff8585}
+.good{color:#9ee5ac}
 footer{color:#777;font-size:12px;padding:20px}
 </style>
 </head>
@@ -38,14 +42,15 @@ footer{color:#777;font-size:12px;padding:20px}
 <h1>♠ BARTEH ♠</h1>
 <div class="sub">بارتيه - لعبة الورق البحرينية</div>
 </header>
+
 <main>
 <div class="panel">
 <div id="message">حياك في بارتيه!</div>
-<button class="gold" onclick="newGame()">ابدأ لعبة جديدة</button>
+<button class="gold" onclick="newGame()">ابدأ مباراة جديدة</button>
 </div>
 
 <div class="panel">
-<h3>النقاط</h3>
+<h3>الفرق والنقاط الفردية</h3>
 <div class="players" id="scores"></div>
 </div>
 
@@ -62,15 +67,8 @@ footer{color:#777;font-size:12px;padding:20px}
 
 <div class="panel" id="bidArea">
 <h3>دورك في الطلب</h3>
-<p>اختر عدد الأكلات التي تتوقع الفوز بها</p>
-<select id="bid">
-<option value="2">2</option><option value="3">3</option>
-<option value="4">4</option><option value="5">5</option>
-<option value="6">6</option><option value="7">7</option>
-<option value="8">8</option><option value="9">9</option>
-<option value="10">10</option><option value="11">11</option>
-<option value="12">12</option><option value="13">13</option>
-</select>
+<p id="bidRule"></p>
+<select id="bid"></select>
 <button onclick="submitBid()">تأكيد الطلب</button>
 </div>
 
@@ -86,11 +84,12 @@ footer{color:#777;font-size:12px;padding:20px}
 <small>اضغط على الورقة للعبها</small>
 </div>
 
-<div class="panel" id="endArea" style="display:none">
+<div class="panel" id="endArea">
 <h3 id="roundResult"></h3>
-<button class="gold" onclick="nextRound()">الجولة التالية</button>
+<button class="gold" id="nextButton" onclick="nextRound()">الجولة التالية</button>
 </div>
 </main>
+
 <footer>BARTEH © - نسخة تجريبية</footer>
 
 <script>
@@ -99,8 +98,12 @@ const ranks=["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
 const value={2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,J:11,Q:12,K:13,A:14};
 const opposite={"♥":"♦","♠":"♣","♦":"♥","♣":"♠"};
 const names=["أنت","اللاعب الثاني","اللاعب الثالث","اللاعب الرابع"];
-let players,scores,deck,trump,dealer,firstBidder,bidOrder,bidIndex;
-let bids,tricks,leader,turn,played,round,phase,botBusy,roundMessage;
+const partners=[2,3,0,1];
+const teamOf=[1,2,1,2];
+
+let players,scores,deck,trump,dealer,firstBidder;
+let bidOrder,bidIndex,bids,tricks,leader,turn,played;
+let round,phase,botBusy,matchOver;
 
 function shuffle(a){
  for(let i=a.length-1;i>0;i--){
@@ -109,132 +112,239 @@ function shuffle(a){
  }
  return a;
 }
+
+function say(t){
+ document.getElementById("message").textContent=t;
+}
+
+function minBid(p){
+ if(scores[p]>=39)return 4;
+ if(scores[p]>=30)return 3;
+ return 2;
+}
+
 function newGame(){
  scores=[0,0,0,0];
  dealer=3;
  round=1;
+ matchOver=false;
  startRound();
 }
+
 function startRound(){
+ if(matchOver)return;
+
  players=Array.from({length:4},()=>({hand:[],tricks:0}));
  deck=shuffle(suits.flatMap(s=>ranks.map(r=>({s,r}))));
  let pos=0;
- for(let k=0;k<4;k++)
-  for(let p=0;p<4;p++)
-   for(let j=0;j<3;j++) players[p].hand.push(deck[pos++]);
- for(let p=0;p<4;p++) players[p].hand.push(deck[pos++]);
+
+ // توزيع 12 ورقة لكل لاعب ثم الورقة الثالثة عشرة
+ for(let k=0;k<4;k++){
+  for(let p=0;p<4;p++){
+   for(let j=0;j<3;j++){
+    players[p].hand.push(deck[pos++]);
+   }
+  }
+ }
+ for(let p=0;p<4;p++){
+  players[p].hand.push(deck[pos++]);
+ }
+
+ // ورقة الحكم هي نفس الورقة الثالثة عشرة للموزع
  let exposed=players[dealer].hand[12];
  trump=opposite[exposed.s];
- players.forEach(p=>p.hand.sort((a,b)=>suits.indexOf(a.s)-suits.indexOf(b.s)||value[a.r]-value[b.r]));
+
+ players.forEach(p=>{
+  p.hand.sort((a,b)=>
+   suits.indexOf(a.s)-suits.indexOf(b.s)||
+   value[a.r]-value[b.r]
+  );
+ });
+
  bids=[null,null,null,null];
  tricks=[0,0,0,0];
  played=[];
+
  leader=(dealer+1)%4;
  firstBidder=leader;
  bidOrder=[0,1,2,3].map(i=>(firstBidder+i)%4);
  bidIndex=0;
  phase="bid";
  botBusy=false;
+
  document.getElementById("endArea").style.display="none";
- document.getElementById("exposed").textContent="ورقة الحكم المكشوفة: "+exposed.r+exposed.s;
+ document.getElementById("bidArea").style.display="none";
+ document.getElementById("exposed").textContent=
+  "ورقة الحكم المكشوفة: "+exposed.r+exposed.s;
  document.getElementById("roundInfo").textContent="الجولة: "+round;
  document.getElementById("trumpInfo").textContent="الحكم: "+trump;
+
  say("بدأت الجولة! أول طلب على اللاعب الموجود يمين الموزع.");
  render();
  advanceBid();
 }
-function say(t){document.getElementById("message").textContent=t}
+
 function advanceBid(){
- if(phase!=="bid")return;
+ if(phase!=="bid"||matchOver)return;
+
  if(bidIndex>=4){
   phase="play";
   leader=firstBidder;
   turn=leader;
   played=[];
-  say("اكتملت الطلبات! أول أكلة تبدأ من أول لاعب طلب.");
+  document.getElementById("bidArea").style.display="none";
+  say("اكتملت الطلبات! بدأت الجولة.");
   render();
   advancePlay();
   return;
  }
+
  let p=bidOrder[bidIndex];
+
  if(p===0){
-  document.getElementById("bidArea").style.display="block";
-  say("دورك في الطلب. اختر من 2 إلى 13.");
-  render();
+  showHumanBid();
  }else{
-  document.getElementById("bidArea").style.display="none";
-  bids[p]=2+Math.floor(Math.random()*6);
+  let minimum=minBid(p);
+  let maximum=13;
+  bids[p]=minimum+Math.floor(Math.random()*(maximum-minimum+1));
+  say(names[p]+" طلب "+bids[p]+" أكلات.");
   bidIndex++;
-  say(names[p]+" طلب "+bids[p]);
   render();
-  setTimeout(advanceBid,600);
+  setTimeout(advanceBid,650);
  }
 }
+
+function showHumanBid(){
+ let minimum=minBid(0);
+ let select=document.getElementById("bid");
+ select.innerHTML="";
+
+ for(let i=minimum;i<=13;i++){
+  let option=document.createElement("option");
+  option.value=i;
+  option.textContent=i+" أكلات";
+  select.appendChild(option);
+ }
+
+ document.getElementById("bidRule").textContent=
+  minimum>2
+  ?"بسبب نقاطك الحالية ("+scores[0]+") أقل طلب مسموح هو "+minimum+"."
+  :"اختر طلبك من 2 إلى 13.";
+
+ document.getElementById("bidArea").style.display="block";
+ say("دورك في الطلب. اختر عدد الأكلات.");
+ render();
+}
+
 function submitBid(){
  if(phase!=="bid"||bidOrder[bidIndex]!==0)return;
- bids[0]=Number(document.getElementById("bid").value);
+
+ let selected=Number(document.getElementById("bid").value);
+ let minimum=minBid(0);
+
+ if(selected<minimum){
+  say("طلبك أقل من الحد الإجباري المسموح!");
+  return;
+ }
+
+ bids[0]=selected;
  document.getElementById("bidArea").style.display="none";
- say("طلبت "+bids[0]+" أكلة.");
+ say("طلبت "+selected+" أكلات.");
  bidIndex++;
  render();
- setTimeout(advanceBid,400);
+ setTimeout(advanceBid,450);
 }
+
 function legalCards(p){
  let hand=players[p].hand;
  if(!played.length)return hand;
+
  let suit=played[0].card.s;
  let matching=hand.filter(c=>c.s===suit);
  return matching.length?matching:hand;
 }
+
 function playCard(index){
- if(phase!=="play"||turn!==0)return;
+ if(phase!=="play"||turn!==0||matchOver)return;
+
  let legal=legalCards(0);
  let card=players[0].hand[index];
+
  if(!legal.includes(card)){
   say("لازم تتبع نفس النوع إذا عندك منه!");
   return;
  }
+
  makePlay(0,card);
 }
+
 function makePlay(p,card){
+ if(phase!=="play"||matchOver)return;
+
  let hand=players[p].hand;
  hand.splice(hand.indexOf(card),1);
  played.push({p,card});
- say(names[p]+" لعب "+card.r+card.s);
+
  if(played.length===4){
   let winner=getWinner();
   tricks[winner]++;
   leader=winner;
   turn=winner;
-  render();
+
   say(names[winner]+" فاز بالأكلة!");
+  render();
+
   played=[];
+
   if(players[0].hand.length===0){
    finishRound();
    return;
   }
-  setTimeout(()=>{render();advancePlay()},900);
+
+  setTimeout(()=>{
+   if(phase==="play"&&!matchOver){
+    render();
+    advancePlay();
+   }
+  },900);
  }else{
   turn=(p+1)%4;
   render();
   setTimeout(advancePlay,550);
  }
 }
+
 function getWinner(){
  let led=played[0].card.s;
+
  function strength(c){
   if(c.s===trump)return 100+value[c.r];
   if(c.s===led)return value[c.r];
   return 0;
  }
- return played.reduce((best,x)=>strength(x.card)>strength(best.card)?x:best).p;
+
+ return played.reduce((best,x)=>
+  strength(x.card)>strength(best.card)?x:best
+ ).p;
 }
+
 function advancePlay(){
- if(phase!=="play"||botBusy)return;
- if(turn===0){render();say("دورك! اختر ورقة.");return}
+ if(phase!=="play"||botBusy||matchOver)return;
+
+ if(turn===0){
+  render();
+  say("دورك! اختر ورقة.");
+  return;
+ }
+
  botBusy=true;
+
  setTimeout(()=>{
-  if(phase!=="play"){botBusy=false;return}
+  if(phase!=="play"||matchOver){
+   botBusy=false;
+   return;
+  }
+
   let legal=legalCards(turn);
   let card=legal[Math.floor(Math.random()*legal.length)];
   let p=turn;
@@ -242,53 +352,136 @@ function advancePlay(){
   makePlay(p,card);
  },650);
 }
+
 function finishRound(){
  phase="end";
  let result=[];
+
  for(let p=0;p<4;p++){
-  let bid=bids[p],won=tricks[p];
+  let bid=bids[p];
+  let won=tricks[p];
   let points=bid>=5?bid*2:bid;
   let earned=won>=bid?points:-points;
+
   scores[p]+=earned;
-  result.push(names[p]+": طلب "+bid+"، أخذ "+won+"، النقاط "+(earned>0?"+":"")+earned);
+
+  result.push(
+   names[p]+": طلب "+bid+
+   "، أخذ "+won+
+   "، النقاط "+(earned>0?"+":"")+earned+
+   "، المجموع "+scores[p]
+  );
  }
- let winner=scores.findIndex(x=>x>=41);
- let loser=scores.findIndex(x=>x<=-21);
+
+ render();
+
+ // خسارة الفريق إذا وصل أي لاعب إلى -21
+ let losingPlayer=scores.findIndex(s=>s<=-21);
+
+ if(losingPlayer!==-1){
+  let losingTeam=teamOf[losingPlayer];
+  let winningTeam=losingTeam===1?2:1;
+
+  matchOver=true;
+  phase="finished";
+
+  document.getElementById("roundResult").textContent=
+   "خسر الفريق "+losingTeam+
+   " بسبب وصول "+names[losingPlayer]+" إلى -21. فاز الفريق "+winningTeam+"!";
+
+  document.getElementById("nextButton").textContent="مباراة جديدة";
+  document.getElementById("endArea").style.display="block";
+  say("انتهت المباراة بخسارة الفريق "+losingTeam+".");
+  return;
+ }
+
+ // الفوز عند +41 بشرط أن يكون الشريك صفر أو أكثر
+ let winningPlayer=-1;
+
+ for(let p=0;p<4;p++){
+  let partner=partners[p];
+  if(scores[p]>=41 && scores[partner]>=0){
+   winningPlayer=p;
+   break;
+  }
+ }
+
+ if(winningPlayer!==-1){
+  let winningTeam=teamOf[winningPlayer];
+  let losingTeam=winningTeam===1?2:1;
+
+  matchOver=true;
+  phase="finished";
+
+  document.getElementById("roundResult").textContent=
+   "مبروك! فاز الفريق "+winningTeam+
+   " بعد وصول "+names[winningPlayer]+" إلى +41 وشريكه نقاطه غير سالبة.";
+
+  document.getElementById("nextButton").textContent="مباراة جديدة";
+  document.getElementById("endArea").style.display="block";
+  say("انتهت المباراة! الفريق "+winningTeam+" فاز.");
+  return;
+ }
+
  let text=result.join(" | ");
- if(winner!==-1)text+=" — "+names[winner]+" فاز بالمباراة!";
- else if(loser!==-1)text+=" — "+names[loser]+" وصل إلى -21 وخسر!";
- roundMessage=text;
+
  document.getElementById("roundResult").textContent=text;
+ document.getElementById("nextButton").textContent="الجولة التالية";
  document.getElementById("endArea").style.display="block";
- document.getElementById("bidArea").style.display="none";
- say("انتهت الجولة!");
+ say("انتهت الجولة. راجع نقاط اللاعبين.");
  render();
 }
+
 function nextRound(){
- if(scores.some(x=>x>=41||x<=-21)){
+ if(matchOver){
   newGame();
   return;
  }
+
  dealer=(dealer+1)%4;
  round++;
  startRound();
 }
+
 function render(){
  document.getElementById("scores").innerHTML=scores.map((s,i)=>
- `<div class="player"><b>${names[i]}</b><br>${s} نقطة</div>`).join("");
+  `<div class="player ${teamOf[i]===1?"team1":"team2"}">
+   <b>${names[i]}</b><br>
+   <small>الفريق ${teamOf[i]} | ${i===0||i===2?"شريكه: "+names[partners[i]]:"شريكه: "+names[partners[i]]}</small>
+   <h3>${s>0?"+":""}${s}</h3>
+  </div>`
+ ).join("");
+
  document.getElementById("players").innerHTML=players.map((p,i)=>
- `<div class="player ${phase==="play"&&turn===i?"active":""}">
- <b>${names[i]}</b><br><small>الطلب: ${bids[i]??"-"} | الأكلات: ${tricks[i]??0}</small>
- </div>`).join("");
+  `<div class="player ${phase==="play"&&turn===i?"active":""} ${teamOf[i]===1?"team1":"team2"}">
+   <b>${names[i]}</b><br>
+   <small>الفريق ${teamOf[i]}</small><br>
+   <small>الطلب: ${bids[i]??"-"} | الأكلات: ${tricks[i]??0}</small>
+  </div>`
+ ).join("");
+
  document.getElementById("trickInfo").textContent=
- phase==="bid"?"مرحلة الطلبات":phase==="play"?"الدور: "+names[turn]:"انتهت الجولة";
+  phase==="bid"?"مرحلة الطلبات":
+  phase==="play"?"الدور: "+names[turn]:
+  "انتهت الجولة";
+
  document.getElementById("table").innerHTML=played.map(x=>
- `<div class="played">${names[x.p]}<br><b class="${"♥♦".includes(x.card.s)?"red":""}">${x.card.r}${x.card.s}</b></div>`).join("");
- document.getElementById("hand").innerHTML=players[0].hand.map((c,i)=>{
-  let legal=phase==="play"&&turn===0&&legalCards(0).includes(c);
-  return `<button class="card ${"♥♦".includes(c.s)?"red":""}" ${legal?"":"disabled"} onclick="playCard(${i})">${c.r}<br>${c.s}</button>`;
- }).join("");
+  `<div class="played">
+   ${names[x.p]}<br>
+   <b class="${"♥♦".includes(x.card.s)?"red":""}">
+   ${x.card.r}${x.card.s}</b>
+  </div>`
+ ).join("");
+
+ document.getElementById("hand").innerHTML=
+  players[0].hand.map((c,i)=>{
+   let legal=phase==="play"&&turn===0&&legalCards(0).includes(c);
+   return `<button class="card ${"♥♦".includes(c.s)?"red":""}"
+    ${legal?"":"disabled"} onclick="playCard(${i})">
+    ${c.r}<br>${c.s}</button>`;
+  }).join("");
 }
+
 newGame();
 </script>
 </body>
