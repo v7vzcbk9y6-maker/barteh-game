@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BARTEH - بارتيه</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif;text-align:center}
+header{padding:20px;background:#181818;border-bottom:2px solid #a32632}
+h1{color:#d8ad58;letter-spacing:3px;margin:5px}
+.sub{color:#aaa;font-size:13px}
+main{max-width:650px;margin:auto;padding:15px}
+.panel{background:#1d1d1d;border:1px solid #444;border-radius:15px;padding:15px;margin:12px 0}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.player{background:#292929;border-radius:10px;padding:12px}
+.active{border:2px solid #d8ad58}
+small{color:#bbb}
+button,select{border:0;border-radius:9px;padding:12px;margin:5px;font-size:16px}
+button{background:#a32632;color:white;font-weight:bold}
+button:disabled{opacity:.35}
+.gold{background:#b58b3b;color:#111}
+.cards{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;min-height:90px}
+.card{background:#fff;color:#111;border-radius:9px;width:54px;height:78px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:21px;font-weight:bold;box-shadow:0 2px 5px #000}
+.red{color:#c21f32}
+.hand .card{cursor:pointer}
+.hand .card:disabled{opacity:.45;cursor:default}
+.tablecards{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;min-height:100px}
+.played{background:#eee;color:#111;border-radius:10px;padding:12px;min-width:65px}
+#message{color:#e3c477;min-height:25px}
+#bidArea{display:none}
+footer{color:#777;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>♠ BARTEH ♠</h1>
+<div class="sub">بارتيه - لعبة الورق البحرينية</div>
+</header>
+<main>
+<div class="panel">
+<div id="message">حياك في بارتيه!</div>
+<button class="gold" onclick="newGame()">ابدأ لعبة جديدة</button>
+</div>
+
+<div class="panel">
+<h3>النقاط</h3>
+<div class="players" id="scores"></div>
+</div>
+
+<div class="panel">
+<div id="roundInfo">الجولة: 1</div>
+<div id="trumpInfo">الحكم: -</div>
+<div id="exposed"></div>
+</div>
+
+<div class="panel">
+<h3>اللاعبون</h3>
+<div class="players" id="players"></div>
+</div>
+
+<div class="panel" id="bidArea">
+<h3>دورك في الطلب</h3>
+<p>اختر عدد الأكلات التي تتوقع الفوز بها</p>
+<select id="bid">
+<option value="2">2</option><option value="3">3</option>
+<option value="4">4</option><option value="5">5</option>
+<option value="6">6</option><option value="7">7</option>
+<option value="8">8</option><option value="9">9</option>
+<option value="10">10</option><option value="11">11</option>
+<option value="12">12</option><option value="13">13</option>
+</select>
+<button onclick="submitBid()">تأكيد الطلب</button>
+</div>
+
+<div class="panel">
+<h3>الأكلة الحالية</h3>
+<div id="trickInfo">بانتظار بداية اللعب</div>
+<div class="tablecards" id="table"></div>
+</div>
+
+<div class="panel">
+<h3>أوراقك</h3>
+<div class="cards hand" id="hand"></div>
+<small>اضغط على الورقة للعبها</small>
+</div>
+
+<div class="panel" id="endArea" style="display:none">
+<h3 id="roundResult"></h3>
+<button class="gold" onclick="nextRound()">الجولة التالية</button>
+</div>
+</main>
+<footer>BARTEH © - نسخة تجريبية</footer>
+
+<script>
+const suits=["♥","♠","♦","♣"];
+const ranks=["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
+const value={2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,J:11,Q:12,K:13,A:14};
+const opposite={"♥":"♦","♠":"♣","♦":"♥","♣":"♠"};
+const names=["أنت","اللاعب الثاني","اللاعب الثالث","اللاعب الرابع"];
+let players,scores,deck,trump,dealer,firstBidder,bidOrder,bidIndex;
+let bids,tricks,leader,turn,played,round,phase,botBusy,roundMessage;
+
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){
+  let j=Math.floor(Math.random()*(i+1));
+  [a[i],a[j]]=[a[j],a[i]];
+ }
+ return a;
+}
+function newGame(){
+ scores=[0,0,0,0];
+ dealer=3;
+ round=1;
+ startRound();
+}
+function startRound(){
+ players=Array.from({length:4},()=>({hand:[],tricks:0}));
+ deck=shuffle(suits.flatMap(s=>ranks.map(r=>({s,r}))));
+ let pos=0;
+ for(let k=0;k<4;k++)
+  for(let p=0;p<4;p++)
+   for(let j=0;j<3;j++) players[p].hand.push(deck[pos++]);
+ for(let p=0;p<4;p++) players[p].hand.push(deck[pos++]);
+ let exposed=players[dealer].hand[12];
+ trump=opposite[exposed.s];
+ players.forEach(p=>p.hand.sort((a,b)=>suits.indexOf(a.s)-suits.indexOf(b.s)||value[a.r]-value[b.r]));
+ bids=[null,null,null,null];
+ tricks=[0,0,0,0];
+ played=[];
+ leader=(dealer+1)%4;
+ firstBidder=leader;
+ bidOrder=[0,1,2,3].map(i=>(firstBidder+i)%4);
+ bidIndex=0;
+ phase="bid";
+ botBusy=false;
+ document.getElementById("endArea").style.display="none";
+ document.getElementById("exposed").textContent="ورقة الحكم المكشوفة: "+exposed.r+exposed.s;
+ document.getElementById("roundInfo").textContent="الجولة: "+round;
+ document.getElementById("trumpInfo").textContent="الحكم: "+trump;
+ say("بدأت الجولة! أول طلب على اللاعب الموجود يمين الموزع.");
+ render();
+ advanceBid();
+}
+function say(t){document.getElementById("message").textContent=t}
+function advanceBid(){
+ if(phase!=="bid")return;
+ if(bidIndex>=4){
+  phase="play";
+  leader=firstBidder;
+  turn=leader;
+  played=[];
+  say("اكتملت الطلبات! أول أكلة تبدأ من أول لاعب طلب.");
+  render();
+  advancePlay();
+  return;
+ }
+ let p=bidOrder[bidIndex];
+ if(p===0){
+  document.getElementById("bidArea").style.display="block";
+  say("دورك في الطلب. اختر من 2 إلى 13.");
+  render();
+ }else{
+  document.getElementById("bidArea").style.display="none";
+  bids[p]=2+Math.floor(Math.random()*6);
+  bidIndex++;
+  say(names[p]+" طلب "+bids[p]);
+  render();
+  setTimeout(advanceBid,600);
+ }
+}
+function submitBid(){
+ if(phase!=="bid"||bidOrder[bidIndex]!==0)return;
+ bids[0]=Number(document.getElementById("bid").value);
+ document.getElementById("bidArea").style.display="none";
+ say("طلبت "+bids[0]+" أكلة.");
+ bidIndex++;
+ render();
+ setTimeout(advanceBid,400);
+}
+function legalCards(p){
+ let hand=players[p].hand;
+ if(!played.length)return hand;
+ let suit=played[0].card.s;
+ let matching=hand.filter(c=>c.s===suit);
+ return matching.length?matching:hand;
+}
+function playCard(index){
+ if(phase!=="play"||turn!==0)return;
+ let legal=legalCards(0);
+ let card=players[0].hand[index];
+ if(!legal.includes(card)){
+  say("لازم تتبع نفس النوع إذا عندك منه!");
+  return;
+ }
+ makePlay(0,card);
+}
+function makePlay(p,card){
+ let hand=players[p].hand;
+ hand.splice(hand.indexOf(card),1);
+ played.push({p,card});
+ say(names[p]+" لعب "+card.r+card.s);
+ if(played.length===4){
+  let winner=getWinner();
+  tricks[winner]++;
+  leader=winner;
+  turn=winner;
+  render();
+  say(names[winner]+" فاز بالأكلة!");
+  played=[];
+  if(players[0].hand.length===0){
+   finishRound();
+   return;
+  }
+  setTimeout(()=>{render();advancePlay()},900);
+ }else{
+  turn=(p+1)%4;
+  render();
+  setTimeout(advancePlay,550);
+ }
+}
+function getWinner(){
+ let led=played[0].card.s;
+ function strength(c){
+  if(c.s===trump)return 100+value[c.r];
+  if(c.s===led)return value[c.r];
+  return 0;
+ }
+ return played.reduce((best,x)=>strength(x.card)>strength(best.card)?x:best).p;
+}
+function advancePlay(){
+ if(phase!=="play"||botBusy)return;
+ if(turn===0){render();say("دورك! اختر ورقة.");return}
+ botBusy=true;
+ setTimeout(()=>{
+  if(phase!=="play"){botBusy=false;return}
+  let legal=legalCards(turn);
+  let card=legal[Math.floor(Math.random()*legal.length)];
+  let p=turn;
+  botBusy=false;
+  makePlay(p,card);
+ },650);
+}
+function finishRound(){
+ phase="end";
+ let result=[];
+ for(let p=0;p<4;p++){
+  let bid=bids[p],won=tricks[p];
+  let points=bid>=5?bid*2:bid;
+  let earned=won>=bid?points:-points;
+  scores[p]+=earned;
+  result.push(names[p]+": طلب "+bid+"، أخذ "+won+"، النقاط "+(earned>0?"+":"")+earned);
+ }
+ let winner=scores.findIndex(x=>x>=41);
+ let loser=scores.findIndex(x=>x<=-21);
+ let text=result.join(" | ");
+ if(winner!==-1)text+=" — "+names[winner]+" فاز بالمباراة!";
+ else if(loser!==-1)text+=" — "+names[loser]+" وصل إلى -21 وخسر!";
+ roundMessage=text;
+ document.getElementById("roundResult").textContent=text;
+ document.getElementById("endArea").style.display="block";
+ document.getElementById("bidArea").style.display="none";
+ say("انتهت الجولة!");
+ render();
+}
+function nextRound(){
+ if(scores.some(x=>x>=41||x<=-21)){
+  newGame();
+  return;
+ }
+ dealer=(dealer+1)%4;
+ round++;
+ startRound();
+}
+function render(){
+ document.getElementById("scores").innerHTML=scores.map((s,i)=>
+ `<div class="player"><b>${names[i]}</b><br>${s} نقطة</div>`).join("");
+ document.getElementById("players").innerHTML=players.map((p,i)=>
+ `<div class="player ${phase==="play"&&turn===i?"active":""}">
+ <b>${names[i]}</b><br><small>الطلب: ${bids[i]??"-"} | الأكلات: ${tricks[i]??0}</small>
+ </div>`).join("");
+ document.getElementById("trickInfo").textContent=
+ phase==="bid"?"مرحلة الطلبات":phase==="play"?"الدور: "+names[turn]:"انتهت الجولة";
+ document.getElementById("table").innerHTML=played.map(x=>
+ `<div class="played">${names[x.p]}<br><b class="${"♥♦".includes(x.card.s)?"red":""}">${x.card.r}${x.card.s}</b></div>`).join("");
+ document.getElementById("hand").innerHTML=players[0].hand.map((c,i)=>{
+  let legal=phase==="play"&&turn===0&&legalCards(0).includes(c);
+  return `<button class="card ${"♥♦".includes(c.s)?"red":""}" ${legal?"":"disabled"} onclick="playCard(${i})">${c.r}<br>${c.s}</button>`;
+ }).join("");
+}
+newGame();
+</script>
+</body>
+</html>
